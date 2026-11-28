@@ -38,10 +38,13 @@ EMBARK (ACT ON ANYTHING)
   C-;             Do what I mean (default action)
   C-h B           Search all active keybindings
 
-WINDOWS, EDITING & TOOLS
+WINDOWS, WORKSPACES, EDITING & TOOLS
   C-x o           Jump to window by letter (ace-window)
   M-o             Other window
   C-c w u / r     Undo / redo window layout
+  C-c w t         Toggle bottom side-window drawer
+  C-c t p         Open project in new workspace tab
+  C-c t t / n / c Switch / new / close workspace tab
   C-w             Kill region or backward word
   C-a             Toggle first non-whitespace / line start
   M-y             Browse kill ring history

@@ -97,6 +97,61 @@
 (global-set-key (kbd "C-c w u") 'winner-undo)
 (global-set-key (kbd "C-c w r") 'winner-redo)
 
+;; Deterministic window placement: keep transient/output buffers in a bottom
+;; side-window drawer instead of hijacking editing splits.
+(setq window-combination-resize t
+      display-buffer-alist
+      `(;; Documentation, help, eldoc, cheatsheet, warnings, backtraces.
+        ((or (derived-mode . help-mode)
+             (derived-mode . apropos-mode)
+             "\\`\\*\\(?:Cheatsheet\\|eldoc.*\\|Warnings\\|Backtrace\\)\\*\\'")
+         (display-buffer-reuse-window display-buffer-in-side-window)
+         (side . bottom)
+         (slot . 0)
+         (window-height . 0.30))
+        ;; Build output, search results, diagnostics, and xref lists.
+        ((or (derived-mode . compilation-mode)
+             (derived-mode . grep-mode)
+             (derived-mode . flymake-diagnostics-buffer-mode)
+             (derived-mode . embark-collect-mode)
+             "\\`\\*\\(?:xref\\|Embark Export.*\\)\\*\\'")
+         (display-buffer-reuse-window display-buffer-in-side-window)
+         (side . bottom)
+         (slot . 1)
+         (window-height . 0.30))))
+
+(global-set-key (kbd "C-c w t") #'window-toggle-side-windows)
+
+;; Per-project workspaces via built-in tab-bar (hidden when only 1 tab exists).
+(defun my/tab-bar-tab-name ()
+  "Name tabs after the current project, falling back to buffer name."
+  (if-let* ((default-directory default-directory)
+            ((not (file-remote-p default-directory)))
+            (proj (project-current nil)))
+      (project-name proj)
+    (tab-bar-tab-name-current)))
+
+(defun my/project-switch-tab ()
+  "Open a project in a new workspace tab."
+  (interactive)
+  (tab-new)
+  (condition-case nil
+      (call-interactively #'project-switch-project)
+    (quit (tab-close))))
+
+(setq tab-bar-show 1
+      tab-bar-close-button-show nil
+      tab-bar-new-button-show nil
+      tab-bar-tab-hints t
+      tab-bar-auto-width nil
+      tab-bar-tab-name-function #'my/tab-bar-tab-name)
+
+(add-hook 'emacs-startup-hook #'tab-bar-mode)
+(global-set-key (kbd "C-c t n") #'tab-new)
+(global-set-key (kbd "C-c t c") #'tab-close)
+(global-set-key (kbd "C-c t t") #'tab-switch)
+(global-set-key (kbd "C-c t p") #'my/project-switch-tab)
+
 ;; Show line numbers in code buffers.
 (add-hook 'prog-mode-hook #'display-line-numbers-mode)
 
@@ -527,7 +582,17 @@ Point stays in the upper window."
                          "Helvetica Neue-14.0")
   (menu-bar-mode +1)
   (when (fboundp 'set-fontset-font)
-    (set-fontset-font t 'unicode "Apple Color Emoji" nil 'append)))
+    (set-fontset-font t 'unicode "Apple Color Emoji" nil 'append))
+  ;; Ensure GUI Emacs sees Homebrew, pnpm, and mise shims (ruby, node, LSPs).
+  (dolist (dir '("/opt/homebrew/bin"
+                 "~/.local/bin"
+                 "~/Library/pnpm"
+                 "~/.local/share/mise/shims"))
+    (let ((expanded (expand-file-name dir)))
+      (when (file-directory-p expanded)
+        (add-to-list 'exec-path expanded)
+        (unless (member expanded (parse-colon-path (getenv "PATH")))
+          (setenv "PATH" (concat expanded ":" (getenv "PATH"))))))))
 
 (use-package compat
   :load-path "lib/compat"
@@ -619,7 +684,9 @@ Point stays in the upper window."
   :config
   (setq completion-styles '(orderless basic)
         completion-category-defaults nil
-        completion-category-overrides '((file (styles partial-completion)))))
+        completion-category-overrides '((file (styles partial-completion))
+                                        (eglot (styles orderless))
+                                        (eglot-capf (styles orderless)))))
 
 (use-package consult
   :load-path "lib/consult"
@@ -707,14 +774,15 @@ Point stays in the upper window."
   (require 'diff-hl-flydiff)
   (diff-hl-flydiff-mode 1))
 
-;; Tree-sitter grammars and mode mappings (C#, TypeScript/React, JS, JSON).
+;; Tree-sitter grammars and mode mappings (C#, TypeScript/React, JS, JSON, Ruby).
 (with-eval-after-load 'treesit
   (setq treesit-language-source-alist
         '((c-sharp "https://github.com/tree-sitter/tree-sitter-c-sharp")
           (typescript "https://github.com/tree-sitter/tree-sitter-typescript" "master" "typescript/src")
           (tsx "https://github.com/tree-sitter/tree-sitter-typescript" "master" "tsx/src")
           (javascript "https://github.com/tree-sitter/tree-sitter-javascript" "master" "src")
-          (json "https://github.com/tree-sitter/tree-sitter-json"))))
+          (json "https://github.com/tree-sitter/tree-sitter-json")
+          (ruby "https://github.com/tree-sitter/tree-sitter-ruby"))))
 
 (defun my/install-treesit-grammars ()
   "Install all configured tree-sitter grammars."
@@ -734,16 +802,28 @@ Point stays in the upper window."
     (add-to-list 'major-mode-remap-alist '(javascript-mode . js-ts-mode))
     (add-to-list 'major-mode-remap-alist '(js-mode . js-ts-mode)))
   (when (treesit-language-available-p 'json)
-    (add-to-list 'major-mode-remap-alist '(js-json-mode . json-ts-mode))))
+    (add-to-list 'major-mode-remap-alist '(js-json-mode . json-ts-mode)))
+  (when (treesit-language-available-p 'ruby)
+    (add-to-list 'major-mode-remap-alist '(ruby-mode . ruby-ts-mode))))
 
-;; Built-in LSP client (needs `csharp-ls` for C# and `typescript-language-server` for TS/JS).
+;; Increase IPC read buffer for snappy LSP (eglot) JSON-RPC throughput.
+(setq read-process-output-max (* 4 1024 1024))
+
+;; Show compact inline diagnostics at end of line (Emacs 30+).
+(with-eval-after-load 'flymake
+  (when (boundp 'flymake-show-diagnostics-at-end-of-line)
+    (setq flymake-show-diagnostics-at-end-of-line 'short)))
+
+;; Built-in LSP client (needs `csharp-ls`, `typescript-language-server`, `ruby-lsp`).
 (use-package eglot
   :defer t
   :hook ((csharp-mode . eglot-ensure)
          (csharp-ts-mode . eglot-ensure)
          (typescript-ts-mode . eglot-ensure)
          (tsx-ts-mode . eglot-ensure)
-         (js-ts-mode . eglot-ensure))
+         (js-ts-mode . eglot-ensure)
+         (ruby-mode . eglot-ensure)
+         (ruby-ts-mode . eglot-ensure))
   :bind (:map eglot-mode-map
               ("C-c l r" . eglot-rename)
               ("C-c l a" . eglot-code-actions)
