@@ -16,7 +16,8 @@ CODEBASE NAVIGATION (PROJECTS & SEARCH)
   C-c r           Open repos directory
   C-x b           Switch buffer / recent files
   M-s g           Ripgrep across project
-  C-s / M-s L     Search lines in buffer / all project buffers
+  C-s / C-r       Incremental search (M-s l hands off to consult-line)
+  M-s l / L       Search lines in buffer / all project buffers
   M-g i / I       Jump to symbol in buffer / all project buffers
   M-g g           Go to line
   M-g f           Jump to errors & warnings (flymake)

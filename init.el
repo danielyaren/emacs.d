@@ -157,6 +157,16 @@
 ;; we say “so long” to the buffer’s major mode
 (global-so-long-mode +1)
 
+;; Modern incremental search (`C-s` / `C-r`).
+(setq isearch-lazy-count t
+      lazy-count-prefix-format "(%s/%s) "
+      lazy-count-suffix-format nil
+      isearch-allow-motion t
+      isearch-allow-scroll 'unlimited
+      isearch-wrap-pause 'no
+      isearch-repeat-on-direction-change t
+      search-whitespace-regexp ".*?")
+
 ;; More performant rapid scrolling over unfontified regions.
 (setq fast-but-imprecise-scrolling t)
 
@@ -450,8 +460,29 @@ Point stays in the upper window."
           name))
     (buffer-name)))
 
+(defvar-local my/frame-title-cache nil
+  "Cached frame title for the current buffer.")
+
+(defun my/update-frame-title (&rest _)
+  "Recompute `my/frame-title-cache' for the current buffer."
+  (unless (minibufferp)
+    (setq my/frame-title-cache (my/frame-title))))
+
+(defun my/frame-title-cached ()
+  "Return cached frame title, computing it lazily if needed."
+  (or my/frame-title-cache
+      (if-let* (((minibufferp))
+                (win (minibuffer-selected-window)))
+          (with-current-buffer (window-buffer win)
+            (or my/frame-title-cache (my/update-frame-title)))
+        (my/update-frame-title))))
+
 ;; Show project name and Git branch in the frame title.
-(setq-default frame-title-format '(:eval (my/frame-title)))
+(setq-default frame-title-format '(:eval (my/frame-title-cached)))
+(add-hook 'find-file-hook #'my/update-frame-title)
+(add-hook 'after-save-hook #'my/update-frame-title)
+(add-hook 'after-revert-hook #'my/update-frame-title)
+(add-hook 'magit-post-refresh-hook #'my/update-frame-title)
 
 ;; Reduce rendering/line scan work for Emacs by not rendering cursors or regions
 ;; in non-focused windows.
@@ -496,7 +527,7 @@ Point stays in the upper window."
                          "Helvetica Neue-14.0")
   (menu-bar-mode +1)
   (when (fboundp 'set-fontset-font)
-    (set-fontset-font t 'unicode "Apple Color Emoji" nil 'prepend)))
+    (set-fontset-font t 'unicode "Apple Color Emoji" nil 'append)))
 
 (use-package compat
   :load-path "lib/compat"
@@ -592,8 +623,7 @@ Point stays in the upper window."
 
 (use-package consult
   :load-path "lib/consult"
-  :bind (("C-s" . consult-line)
-         ("C-x b" . consult-buffer)
+  :bind (("C-x b" . consult-buffer)
          ("C-x p b" . consult-project-buffer)
          ("M-y" . consult-yank-pop)
          ("M-g g" . consult-goto-line)
@@ -602,14 +632,19 @@ Point stays in the upper window."
          ("M-g I" . consult-imenu-multi)
          ("M-s l" . consult-line)
          ("M-s L" . consult-line-multi)
-         ("M-s g" . consult-ripgrep))
+         ("M-s g" . consult-ripgrep)
+         :map isearch-mode-map
+         ("M-s l" . consult-line)
+         ("M-s L" . consult-line-multi))
   :init
   (autoload 'consult-flymake "consult-flymake" nil t)
   (autoload 'consult-imenu "consult-imenu" nil t)
   (autoload 'consult-imenu-multi "consult-imenu" nil t)
   (autoload 'consult-xref "consult-xref" nil t)
   (setq xref-show-xrefs-function #'consult-xref
-        xref-show-definitions-function #'consult-xref))
+        xref-show-definitions-function #'consult-xref)
+  :config
+  (consult-customize consult-line :preview-key '(:debounce 0.15 any)))
 
 (use-package embark
   :load-path "lib/embark"
