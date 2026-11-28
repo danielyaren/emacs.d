@@ -592,7 +592,8 @@ Point stays in the upper window."
 
 (use-package consult
   :load-path "lib/consult"
-  :bind (("C-x b" . consult-buffer)
+  :bind (("C-s" . consult-line)
+         ("C-x b" . consult-buffer)
          ("C-x p b" . consult-project-buffer)
          ("M-y" . consult-yank-pop)
          ("M-g g" . consult-goto-line)
