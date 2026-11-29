@@ -576,7 +576,7 @@ Point stays in the upper window."
 
 ;; macOS specific settings.
 (when (eq system-type 'darwin)
-  (setup-frame-and-fonts 200 50 100 50
+  (setup-frame-and-fonts 0.75 0.80 0.5 0.5
                          "Monaco-12.0"
                          "Monaco-12.0"
                          "Helvetica Neue-14.0")
@@ -774,7 +774,7 @@ Point stays in the upper window."
   (require 'diff-hl-flydiff)
   (diff-hl-flydiff-mode 1))
 
-;; Tree-sitter grammars and mode mappings (C#, TypeScript/React, JS, JSON, Ruby).
+;; Tree-sitter grammars and mode mappings (C#, TypeScript/React, JS, JSON, Ruby, Zig).
 (with-eval-after-load 'treesit
   (setq treesit-language-source-alist
         '((c-sharp "https://github.com/tree-sitter/tree-sitter-c-sharp")
@@ -782,7 +782,8 @@ Point stays in the upper window."
           (tsx "https://github.com/tree-sitter/tree-sitter-typescript" "master" "tsx/src")
           (javascript "https://github.com/tree-sitter/tree-sitter-javascript" "master" "src")
           (json "https://github.com/tree-sitter/tree-sitter-json")
-          (ruby "https://github.com/tree-sitter/tree-sitter-ruby"))))
+          (ruby "https://github.com/tree-sitter/tree-sitter-ruby")
+          (zig "https://github.com/tree-sitter-grammars/tree-sitter-zig"))))
 
 (defun my/install-treesit-grammars ()
   "Install all configured tree-sitter grammars."
@@ -814,7 +815,7 @@ Point stays in the upper window."
   (when (boundp 'flymake-show-diagnostics-at-end-of-line)
     (setq flymake-show-diagnostics-at-end-of-line 'short)))
 
-;; Built-in LSP client (needs `csharp-ls`, `typescript-language-server`, `ruby-lsp`).
+;; Built-in LSP client (needs `csharp-ls`, `typescript-language-server`, `ruby-lsp`, `zls`).
 (use-package eglot
   :defer t
   :hook ((csharp-mode . eglot-ensure)
@@ -823,7 +824,8 @@ Point stays in the upper window."
          (tsx-ts-mode . eglot-ensure)
          (js-ts-mode . eglot-ensure)
          (ruby-mode . eglot-ensure)
-         (ruby-ts-mode . eglot-ensure))
+         (ruby-ts-mode . eglot-ensure)
+         (zig-ts-mode . eglot-ensure))
   :bind (:map eglot-mode-map
               ("C-c l r" . eglot-rename)
               ("C-c l a" . eglot-code-actions)
@@ -840,6 +842,10 @@ Point stays in the upper window."
               ("C-c C-b" . eval-buffer)
               ("C-c C-c" . eval-defun)
               ("C-c C-e" . ielm)))
+
+(use-package zig-ts-mode
+  :load-path "lib/zig-ts-mode"
+  :mode ("\\.\\(?:zig\\|zon\\)\\'" . zig-ts-mode))
 
 (use-package markdown-mode
   :load-path "lib/markdown-mode"
