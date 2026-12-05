@@ -814,7 +814,7 @@ Point stays in the upper window."
   (require 'diff-hl-flydiff)
   (diff-hl-flydiff-mode 1))
 
-;; Tree-sitter grammars and mode mappings (C#, TypeScript/React, JS, JSON, Ruby, Zig).
+;; Tree-sitter grammars and mode mappings (C#, TypeScript/React, JS, JSON, Ruby, Zig, YAML).
 (with-eval-after-load 'treesit
   (setq treesit-language-source-alist
         '((c-sharp "https://github.com/tree-sitter/tree-sitter-c-sharp")
@@ -823,7 +823,8 @@ Point stays in the upper window."
           (javascript "https://github.com/tree-sitter/tree-sitter-javascript" "master" "src")
           (json "https://github.com/tree-sitter/tree-sitter-json")
           (ruby "https://github.com/tree-sitter/tree-sitter-ruby")
-          (zig "https://github.com/tree-sitter-grammars/tree-sitter-zig"))))
+          (zig "https://github.com/tree-sitter-grammars/tree-sitter-zig")
+          (yaml "https://github.com/tree-sitter-grammars/tree-sitter-yaml"))))
 
 (defun my/install-treesit-grammars ()
   "Install all configured tree-sitter grammars."
@@ -837,6 +838,7 @@ Point stays in the upper window."
   (add-to-list 'auto-mode-alist '("\\.ts\\'" . typescript-ts-mode))
   (add-to-list 'auto-mode-alist '("\\.tsx\\'" . tsx-ts-mode))
   (add-to-list 'auto-mode-alist '("\\.jsx\\'" . tsx-ts-mode))
+  (add-to-list 'auto-mode-alist '("\\.ya?ml\\'" . yaml-ts-mode))
   (when (treesit-language-available-p 'c-sharp)
     (add-to-list 'major-mode-remap-alist '(csharp-mode . csharp-ts-mode)))
   (when (treesit-language-available-p 'javascript)
@@ -855,7 +857,7 @@ Point stays in the upper window."
   (when (boundp 'flymake-show-diagnostics-at-end-of-line)
     (setq flymake-show-diagnostics-at-end-of-line 'short)))
 
-;; Built-in LSP client (needs `csharp-ls`, `typescript-language-server`, `ruby-lsp`, `zls`).
+;; Built-in LSP client (needs `csharp-ls`, `typescript-language-server`, `ruby-lsp`, `zls`, `yaml-language-server`).
 (use-package eglot
   :defer t
   :hook ((csharp-mode . eglot-ensure)
@@ -865,7 +867,8 @@ Point stays in the upper window."
          (js-ts-mode . eglot-ensure)
          (ruby-mode . eglot-ensure)
          (ruby-ts-mode . eglot-ensure)
-         (zig-ts-mode . eglot-ensure))
+         (zig-ts-mode . eglot-ensure)
+         (yaml-ts-mode . eglot-ensure))
   :bind (:map eglot-mode-map
               ("C-c l r" . eglot-rename)
               ("C-c l a" . eglot-code-actions)
