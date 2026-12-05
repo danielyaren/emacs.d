@@ -665,7 +665,7 @@ Point stays in the upper window."
   (add-to-list 'custom-theme-load-path (expand-file-name "lib/ef-themes" emacs-dir))
   (add-to-list 'custom-theme-load-path (expand-file-name "lib/modus-themes" emacs-dir))
   :config
-  (load-theme 'ef-bio t))
+  (load-theme 'ef-autumn t))
 
 (use-package spacious-padding
   :load-path "lib/spacious-padding"
