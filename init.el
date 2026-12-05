@@ -269,13 +269,51 @@
   (interactive)
   (find-file my/repos-dir))
 
+(defvar my/refreshing-projects nil
+  "Non-nil while discovering projects, to prevent recursion.")
+
+(defun my/discover-new-projects (&rest _)
+  "Remember any newly added projects under `my/repos-dir'.
+Skips directories already present in `project--list' so this is fast
+enough to run automatically before prompting."
+  (when (and (not my/refreshing-projects)
+             (file-directory-p my/repos-dir))
+    (let ((my/refreshing-projects t)
+          (inhibit-message t))
+      (project--ensure-read-project-list)
+      (let ((known (make-hash-table :size (max 16 (* 2 (length project--list)))
+                                    :test #'equal))
+            (added 0))
+        (dolist (entry project--list)
+          (puthash (file-name-as-directory (expand-file-name (car entry)))
+                   t known))
+        (dolist (subdir (directory-files my/repos-dir t
+                                         directory-files-no-dot-files-regexp))
+          (when (file-directory-p subdir)
+            (let ((expanded (file-name-as-directory (expand-file-name subdir))))
+              (unless (gethash expanded known)
+                (when-let* ((proj (project--find-in-directory subdir))
+                            (root (file-name-as-directory
+                                   (expand-file-name (project-root proj))))
+                            ((not (gethash root known))))
+                  (project-remember-project proj t)
+                  (puthash root t known)
+                  (setq added (1+ added)))))))
+        (when (> added 0)
+          (project--write-project-list))
+        added))))
+
 (defun my/refresh-projects ()
   "Discover projects under `my/repos-dir' and prune deleted ones."
   (interactive)
   (require 'project)
-  (when (file-directory-p my/repos-dir)
-    (project-remember-projects-under my/repos-dir))
-  (project-forget-zombie-projects))
+  (let ((added (or (my/discover-new-projects) 0)))
+    (project-forget-zombie-projects)
+    (when (called-interactively-p 'interactive)
+      (message (if (zerop added)
+                   "Projects up to date"
+                 (format "Discovered %d new project%s"
+                         added (if (= added 1) "" "s")))))))
 
 (with-eval-after-load 'project
   (setq project-switch-commands
@@ -286,6 +324,8 @@
           (project-eshell "Eshell" ?e)
           (magit-project-status "Magit" ?m)))
   (define-key project-prefix-map "m" #'magit-project-status)
+  (advice-add #'project-prompt-project-dir :before #'my/discover-new-projects)
+  (advice-add #'project-known-project-roots :before #'my/discover-new-projects)
   (my/refresh-projects))
 
 (defun my/cheatsheet ()
